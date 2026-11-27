@@ -1773,6 +1773,10 @@ class RKLLMWrapper:
             sampling = dict(_SAMPLING_DEFAULTS_INIT)
 
         self._chatml = _wants_explicit_chatml(model_path)
+        # Templates that end the prompt with '<think>': the output then starts
+        # inside the reasoning and only carries the closing tag.  Granite 4.2's
+        # own template does this too, without the explicit ChatML one.
+        self._opens_think = self._chatml or 'granite' in model_path.lower()
         self._chatml_postfix = None
 
         param = RKLLMParam()
@@ -4729,7 +4733,7 @@ def _generate_stream(prompt, request_id, model_name, created,
     request_ended = False
     stats_data = {}
     think_parser = ThinkTagParser()
-    if enable_thinking and getattr(_active_wrapper, '_chatml', False):
+    if enable_thinking and getattr(_active_wrapper, '_opens_think', False):
         think_parser.in_thinking = True   # the template already opened <think>
     try:
         update_request_activity()  # Refresh after model load delay
@@ -5249,7 +5253,7 @@ def _generate_complete(prompt, request_id, model_name, created,
                 })
 
         # Parse think tags
-        if (enable_thinking and getattr(_active_wrapper, '_chatml', False)
+        if (enable_thinking and getattr(_active_wrapper, '_opens_think', False)
                 and '<think>' not in full_content):
             full_content = '<think>' + full_content   # the template already opened it
         reasoning_content, cleaned_content = parse_think_tags(full_content)
