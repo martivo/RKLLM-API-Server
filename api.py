@@ -436,8 +436,9 @@ def _log_io(request_id, label, text):
 
 
 def _uses_xml_tool_calls(model_name):
-    """True for models whose native tool-call syntax is <function=...> (Qwen3.5)."""
-    return 'qwen3.5' in (model_name or '').lower()
+    """True for models whose native tool-call syntax is <function=...> (Qwen3.5, Granite 4.2)."""
+    name = (model_name or '').lower()
+    return 'qwen3.5' in name or 'granite' in name
 
 
 def _render_tool_call(name, args, xml):
