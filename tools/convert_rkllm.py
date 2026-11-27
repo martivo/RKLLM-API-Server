@@ -37,6 +37,8 @@ def main():
                         help="Max context length (default: 8192)")
     parser.add_argument("--hybrid-rate", type=float, default=0.0,
                         help="Hybrid quantization rate 0.0-1.0 (default: 0.0)")
+    parser.add_argument("--dataset", default=None,
+                        help="Calibration JSON from make_calibration.py (default: the toolkit's own text)")
     parser.add_argument("--output", default=None,
                         help="Output .rkllm path (auto-generated if omitted)")
     args = parser.parse_args()
@@ -85,6 +87,7 @@ def main():
         target_platform="rk3588",
         num_npu_core=3,
         hybrid_rate=args.hybrid_rate,
+        dataset=args.dataset,
         max_context=args.context,
     )
     if ret != 0:
