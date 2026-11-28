@@ -163,9 +163,9 @@ local time, set `TZ`). A new task first runs at its next scheduled time; use
 ## Webhook
 
 With `AGENT_WEBHOOK_TOKEN` set, the agent also listens for HTTP POSTs on port
-`AGENT_WEBHOOK_PORT` (8002). Whatever arrives is queued like a message: the model looks
-into it with read-only commands and the report goes to the "message yourself" chat, or to
-`AGENT_NOTIFY_TO`.
+`AGENT_WEBHOOK_PORT` (8002). What arrives is either passed on as a message or looked into
+by the model with read-only commands; either way it ends up in the "message yourself"
+chat, or with `AGENT_NOTIFY_TO`.
 
 ```yaml
     environment:
@@ -176,9 +176,21 @@ into it with read-only commands and the report goes to the "message yourself" ch
 
 **Grafana:** add a contact point of type *Webhook* with the URL `http://rkllm:8002/` (or
 the host's address), *Authorization Header - Scheme* `Bearer` and the token as
-*Credentials*. A firing alert is investigated; a resolved one is only passed on.
+*Credentials*.
 
-**Anything else** can post plain text, or JSON with a `text` field:
+An alert is passed on as it is unless its rule has an annotation named `agent` that says
+what to check, for example:
+
+```
+agent: Run df -h / and du -xh --max-depth=1 /var | sort -h | tail -5, and say what takes the space.
+```
+
+Only then does the model look into it, and the annotation is the instruction it follows.
+A small model cannot work out what to check from an alert name alone. Resolved alerts and
+Grafana's test notification are always just passed on.
+
+**Anything else** can post plain text, or JSON with a `text` field, and is always looked
+into:
 
 ```
 curl -H "Authorization: Bearer $TOKEN" -d "the backup job failed" http://rkllm:8002/
@@ -193,9 +205,9 @@ The token can also be given as `?token=` for senders that cannot set a header.
 - The agent only sees its own container, plus the other containers through `docker` when
   the socket is mounted. Alerts about things it cannot reach are reported as such. It
   spends at most `AGENT_WEBHOOK_STEPS` (6) model calls on one event.
-- The text of an event reaches a model that has a root shell. The prompt tells it to treat
-  the text as a report and to change nothing, but a prompt is not a guarantee: keep the
-  token secret and the port off the internet.
+- The text of an event, and the `agent` annotation in particular, reaches a model that has
+  a root shell. The prompt tells it to change nothing, but a prompt is not a guarantee:
+  keep the token secret and the port off the internet.
 
 ## Settings
 

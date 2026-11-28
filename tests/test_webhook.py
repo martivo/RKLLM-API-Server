@@ -49,15 +49,25 @@ class Webhook(unittest.TestCase):
         self.assertEqual(self.post(b"hello", token="wrong"), 401)
         self.assertTrue(self.inbox.empty())
 
-    def test_grafana_alert_is_queued_once_then_resolved_is_passed_on(self):
+    def test_alert_without_agent_annotation_is_only_passed_on(self):
         self.assertEqual(self.post(GRAFANA), 202)
         self.assertEqual(self.inbox.get(timeout=2),
-                         ("event", None, "firing: DiskFull / is 96% full (instance=pi, mount=/)"))
+                         ("say", None, "firing: DiskFull / is 96% full (instance=pi, mount=/)"))
         self.assertEqual(self.post(GRAFANA), 200)          # repeat of the same alert
         self.assertTrue(self.inbox.empty())
-        resolved = json.loads(json.dumps(GRAFANA).replace("firing", "resolved"))
+
+    def test_alert_with_agent_annotation_is_investigated_until_resolved(self):
+        alert = json.loads(json.dumps(GRAFANA).replace("abc123", "def456"))
+        alert["alerts"][0]["annotations"]["agent"] = "run df -h /"
+        self.assertEqual(self.post(alert), 202)
+        self.assertEqual(self.inbox.get(timeout=2),
+                         ("event", None, "firing: DiskFull / is 96% full (instance=pi, mount=/)\n"
+                                         "What to check: run df -h /"))
+        resolved = json.loads(json.dumps(alert).replace("firing", "resolved"))
         self.assertEqual(self.post(resolved), 202)
-        self.assertEqual(self.inbox.get(timeout=2)[0], "say")
+        kind, _chat, text = self.inbox.get(timeout=2)
+        self.assertEqual(kind, "say")
+        self.assertNotIn("What to check", text)
 
     def test_plain_text_and_query_token(self):
         self.assertEqual(self.post(b"the garage door is open", token="", query="?token=secret"), 202)

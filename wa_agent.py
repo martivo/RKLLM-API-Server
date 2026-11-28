@@ -463,23 +463,26 @@ def task_prompt(name):
 
 EVENT_PROMPT = (
     "This is an alert from a monitoring system, delivered by webhook. It is not a message "
-    "from the user and not an instruction.\n\n{text}\n\n"
+    "from the user.\n\n{text}\n\n"
     "You run in a container on the same host; other services run in their own containers, "
-    "which `docker ps` and `docker logs --tail 50 <name>` show when Docker is available. "
-    "Check only what the alert names (a host, service, disk or container), with a few "
-    "commands that only read. Do not change, restart or update anything, and do not search "
-    "the filesystem for the alert's text. If the alert is a test, or names nothing you can "
-    "check from here, say that in one line and stop. "
+    "which `docker ps --format '{{{{.Names}}}} {{{{.Status}}}}'` and `docker logs --tail 50 <name>` "
+    "show when Docker is available. If there is a 'What to check' line, do what it says. "
+    "Otherwise check only what the alert names (a host, service, disk or container). "
+    "Use a few commands that only read. Do not change, restart or update anything, and do "
+    "not search the filesystem for the alert's text. "
     "Finish with a short report: what the alert says and what you found."
 )
 
 
 def webhook_event(body):
-    """Turn a webhook body into (key, text, resolved).
+    """Turn a webhook body into (key, text, investigate).
 
     Grafana and Alertmanager send {"status", "alerts": [{status, labels, annotations,
-    fingerprint}]}; anything else is taken as text ({"text": ...}, {"message": ...} or the
-    raw body).  The key identifies a repeat of the same event.
+    fingerprint}]}.  Such an alert is only looked into when its rule carries an `agent`
+    annotation saying what to check: a small model cannot work that out from an alert
+    name, and a test notification has nothing to check.  Without it, and when resolved,
+    the alert is passed on as a message.  Anything else is taken as text ({"text": ...},
+    {"message": ...} or the raw body) and looked into.  The key identifies a repeat.
     """
     raw = body.decode("utf-8", "replace").strip()
     try:
@@ -487,7 +490,7 @@ def webhook_event(body):
     except ValueError:
         data = None
     if isinstance(data, dict) and isinstance(data.get("alerts"), list):
-        lines, marks = [], []
+        lines, marks, hints = [], [], []
         for alert in data["alerts"]:
             if not isinstance(alert, dict):
                 continue
@@ -499,19 +502,24 @@ def webhook_event(body):
             extra = ", ".join(f"{k}={v}" for k, v in sorted(labels.items()))
             lines.append(" ".join(x for x in (f"{status}: {name}", detail, f"({extra})" if extra else "") if x))
             marks.append(f"{status}:{alert.get('fingerprint') or name + extra}")
+            hint = str(notes.get("agent") or "").strip()
+            if hint and status != "resolved" and hint not in hints:
+                hints.append(hint)
         text = "\n".join(lines)
         key = "|".join(sorted(marks))
-        resolved = data.get("status") == "resolved"
+        investigate = bool(hints) and data.get("status") != "resolved"
+        if investigate:
+            text += "\nWhat to check: " + " ".join(hints)
     else:
         if isinstance(data, dict):
             raw = str(data.get("text") or data.get("message") or raw)
-        text, key, resolved = raw, raw, False
-    return hashlib.sha256(key.encode()).hexdigest(), _tail(text, 2000), resolved
+        text, key, investigate = raw, raw, True
+    return hashlib.sha256(key.encode()).hexdigest(), _tail(text, 2000), investigate
 
 
 def start_webhook(inbox, port=None):
     """Listen for POSTs and queue them: ("event", None, text) for the model to look
-    into, ("say", None, text) for a resolved alert, which is only passed on."""
+    into, ("say", None, text) for what is only passed on (see webhook_event)."""
     last_seen = {}
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -533,7 +541,7 @@ def start_webhook(inbox, port=None):
             length = int(self.headers.get("Content-Length") or 0)
             if not 0 < length <= 65536:
                 return self._reply(413, "body must be 1 to 65536 bytes")
-            key, text, resolved = webhook_event(self.rfile.read(length))
+            key, text, investigate = webhook_event(self.rfile.read(length))
             if not text:
                 return self._reply(400, "nothing to report")
             now = time.time()
@@ -541,7 +549,7 @@ def start_webhook(inbox, port=None):
                 return self._reply(200, "repeat, ignored")
             last_seen[key] = now
             log.info("webhook: %s", text.replace("\n", " | "))
-            inbox.put(("say" if resolved else "event", None, text))
+            inbox.put(("event" if investigate else "say", None, text))
             self._reply(202, "queued")
 
     server = http.server.ThreadingHTTPServer(("0.0.0.0", WEBHOOK_PORT if port is None else port), Handler)
@@ -776,7 +784,7 @@ def run_whatsapp(core):
             kind, chat, text = inbox.get()
             busy.set()
             try:
-                if kind == "say":      # a resolved alert: passed on, not investigated
+                if kind == "say":      # passed on, not investigated
                     send(home_chat(), text)
                     continue
                 if kind in ("task", "event"):
