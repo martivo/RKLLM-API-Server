@@ -26,7 +26,6 @@ paste relevant test output or curl responses here
 
 - [ ] Text model (specify):
 - [ ] VL model (specify):
-- [ ] Embedding model
 
 ## Checklist
 

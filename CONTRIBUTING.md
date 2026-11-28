@@ -27,12 +27,6 @@ source .venv/bin/activate
 pip install flask flask-cors gunicorn numpy Pillow prometheus-flask-exporter prometheus-client
 ```
 
-Run the test suite (requires live server):
-```bash
-python tests/e2e_test.py                  # End-to-end API tests
-python tests/test_openwebui.py            # Open WebUI integration tests
-```
-
 ## Pull Request Guidelines
 
 1. **One concern per PR** — fix one bug or add one feature
@@ -54,7 +48,7 @@ python tests/test_openwebui.py            # Open WebUI integration tests
 - Changes that add cloud API dependencies to `api.py` (the local API must remain self-contained)
 - New endpoints that duplicate existing OpenAI API functionality differently
 - Large refactors without prior discussion
-- Changes that break the Dockerfile or `setup.sh` automated install
+- Changes that break the Dockerfile
 
 ## Reporting Bugs
 

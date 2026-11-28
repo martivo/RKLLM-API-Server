@@ -14,8 +14,6 @@ Only the latest commit on `main` is actively maintained. This is a single-device
 This server is designed to run on a **local network** (Orange Pi 5 / RK3588) and is not intended to be exposed directly to the internet. The primary attack surface is:
 
 - The REST API on port 8000 (no authentication by default)
-- The embed API on port 8001 (no authentication by default)
-- The Hermes Agent gateway on port 8642 (API key required)
 
 If you are exposing this server beyond your local network, you should place it behind a reverse proxy with authentication (e.g. Nginx + basic auth, or a VPN).
 
