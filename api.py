@@ -629,7 +629,8 @@ LOG_LEVEL = getattr(logging, _log_env.upper(), logging.DEBUG)
 
 _log_handlers = [logging.StreamHandler()]
 try:
-    _log_handlers.append(RotatingFileHandler(LOG_FILE, maxBytes=10*1024*1024, backupCount=3))
+    if LOG_FILE:   # empty: stderr only (the Docker image; `docker logs` has it all)
+        _log_handlers.append(RotatingFileHandler(LOG_FILE, maxBytes=10*1024*1024, backupCount=3))
 except (OSError, PermissionError) as _log_err:
     print(f"[RKLLM] WARNING: Cannot write log file {LOG_FILE!r}: {_log_err} — logging to stderr only")
 

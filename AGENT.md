@@ -190,6 +190,9 @@ The token can also be given as `?token=` for senders that cannot set a header.
   keeps firing is looked into once an hour at most.
 - Events wait behind whatever is running, and an investigation takes minutes. Send
   urgent alerts to a direct channel as well.
+- The agent only sees its own container, plus the other containers through `docker` when
+  the socket is mounted. Alerts about things it cannot reach are reported as such. It
+  spends at most `AGENT_WEBHOOK_STEPS` (6) model calls on one event.
 - The text of an event reaches a model that has a root shell. The prompt tells it to treat
   the text as a report and to change nothing, but a prompt is not a guarantee: keep the
   token secret and the port off the internet.
@@ -217,6 +220,7 @@ The token can also be given as `?token=` for senders that cannot set a header.
 | `AGENT_WEBHOOK_TOKEN` | empty | token senders must present; empty turns the webhook off |
 | `AGENT_WEBHOOK_PORT` | `8002` | port the webhook listens on |
 | `AGENT_WEBHOOK_REPEAT` | `3600` | seconds during which a repeat of the same event is ignored |
+| `AGENT_WEBHOOK_STEPS` | `6` | model calls spent on one event |
 
 ## Try it without WhatsApp
 
