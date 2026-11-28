@@ -88,7 +88,7 @@ Two things are decided by the model name:
 
 | Model | Result |
 |---|---|
-| [Granite 4.2 8B](https://huggingface.co/martivo/granite-4.2-8b-16k) | Works well as the agent model. 8k context, 10 GB, 1.6 to 2.9 tokens/s. A 16k context does not fit. |
+| [Granite 4.2 8B](https://huggingface.co/martivo/Granite-4.2-8B-RK3588-rkllm-w8a8) | Works well as the agent model. 8k context, 10 GB, 1.6 to 2.9 tokens/s. A 16k context does not fit. |
 | Granite 4.2 3B | Works, 6.7 tokens/s, but ignores instructions too easily to be trusted with a shell. |
 | Qwen3.5 4B | Works. |
 | Qwen3.5 9B | Not usable: the 8-bit conversion produces garbage, while the original model answers the same prompt correctly. |
@@ -110,7 +110,7 @@ python tools/convert_rkllm.py --model Qwen/Qwen3-4B --context 16384
   format. Calibration time grows with the amount of text.
 - Granite is not supported by the toolkit directly. Its attention multiplier has to be
   folded into the weights first; the script is published with the
-  [converted model](https://huggingface.co/martivo/granite-4.2-8b-16k/tree/main/conversion).
+  [converted model](https://huggingface.co/martivo/Granite-4.2-8B-RK3588-rkllm-w8a8/tree/main/conversion).
 
 ## API
 
