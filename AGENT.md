@@ -160,6 +160,40 @@ local time, set `TZ`). A new task first runs at its next scheduled time; use
   prints both.
 - After a report you can reply in the chat to follow up on it.
 
+## Webhook
+
+With `AGENT_WEBHOOK_TOKEN` set, the agent also listens for HTTP POSTs on port
+`AGENT_WEBHOOK_PORT` (8002). Whatever arrives is queued like a message: the model looks
+into it with read-only commands and the report goes to the "message yourself" chat, or to
+`AGENT_NOTIFY_TO`.
+
+```yaml
+    environment:
+      - AGENT_WEBHOOK_TOKEN=a-long-random-string
+    ports:
+      - "8002:8002"      # only if the sender is not in the same compose network
+```
+
+**Grafana:** add a contact point of type *Webhook* with the URL `http://rkllm:8002/` (or
+the host's address), *Authorization Header - Scheme* `Bearer` and the token as
+*Credentials*. A firing alert is investigated; a resolved one is only passed on.
+
+**Anything else** can post plain text, or JSON with a `text` field:
+
+```
+curl -H "Authorization: Bearer $TOKEN" -d "the backup job failed" http://rkllm:8002/
+```
+
+The token can also be given as `?token=` for senders that cannot set a header.
+
+- The same event is ignored for `AGENT_WEBHOOK_REPEAT` seconds (3600), so an alert that
+  keeps firing is looked into once an hour at most.
+- Events wait behind whatever is running, and an investigation takes minutes. Send
+  urgent alerts to a direct channel as well.
+- The text of an event reaches a model that has a root shell. The prompt tells it to treat
+  the text as a report and to change nothing, but a prompt is not a guarantee: keep the
+  token secret and the port off the internet.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -180,6 +214,9 @@ local time, set `TZ`). A new task first runs at its next scheduled time; use
 | `AGENT_WORKDIR` | `/root` | working directory for shell commands |
 | `AGENT_DATA_DIR` | `/root/agent` | WhatsApp session, QR image, notes and tasks |
 | `AGENT_API_URL` | `http://127.0.0.1:8000/v1` | API to call |
+| `AGENT_WEBHOOK_TOKEN` | empty | token senders must present; empty turns the webhook off |
+| `AGENT_WEBHOOK_PORT` | `8002` | port the webhook listens on |
+| `AGENT_WEBHOOK_REPEAT` | `3600` | seconds during which a repeat of the same event is ignored |
 
 ## Try it without WhatsApp
 

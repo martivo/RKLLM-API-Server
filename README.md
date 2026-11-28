@@ -8,7 +8,7 @@ It ships as one ARM64 Docker image:
 - **API server** (`api.py`): loads `.rkllm` models with the RKLLM runtime and serves
   `/v1/chat/completions` with tool calling, streaming, reasoning and vision models.
 - **WhatsApp agent** (`wa_agent.py`, optional): answers messages with the local model and
-  one `shell` tool. See [AGENT.md](AGENT.md).
+  one `shell` tool, and can look into alerts posted to its webhook. See [AGENT.md](AGENT.md).
 - **Helper commands** for the agent: `image-updates` and `image-apply` to report and apply
   Docker image updates.
 
@@ -149,6 +149,7 @@ Requests to `/health` and `/metrics` are left out of the access log.
 |---|---|
 | `api.py` | The API server |
 | `wa_agent.py`, `AGENT.md` | The WhatsApp agent and its documentation |
+| `tests/` | Tests that run without a model: `python -m unittest discover tests` |
 | `tools/image-updates`, `tools/image-apply` | Agent helpers, installed in the image |
 | `tools/convert_rkllm.py`, `tools/make_calibration.py` | Model conversion, run on x86 |
 | `Dockerfile`, `entrypoint.sh`, `gunicorn.config.py`, `healthcheck.py` | The image |
